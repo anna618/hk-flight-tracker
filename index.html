@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027年6月 台北↔香港 含20KG行李機票追蹤</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f8; color: #222; margin: 0; padding: 16px; }
+    .container { max-width: 980px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    h1 { font-size: 1.45rem; margin: 0 0 6px; }
+    .meta { color: #666; font-size: 0.9rem; margin-bottom: 18px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
+    .card-title { font-size: 0.85rem; color: #64748b; margin-bottom: 6px; }
+    .card-val { font-size: 1.25rem; font-weight: 700; color: #d93025; }
+    .card-sub { font-size: 0.85rem; color: #334155; margin-top: 4px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; align-items: center; background: #f9fafb; padding: 14px; border-radius: 8px; }
+    select, input { padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 0.95rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.94rem; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid #eee; }
+    th { background: #fafafa; font-weight: 600; }
+    .price { font-weight: bold; color: #d93025; font-size: 1.05rem; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.8rem; background: #e8f0fe; color: #1967d2; }
+    .btn { display: inline-block; padding: 6px 12px; background: #1a73e8; color: #fff; text-decoration: none; border-radius: 6px; font-size: 0.85rem; }
+    .btn:hover { background: #1557b0; }
+    @media (max-width: 680px) {
+      table, thead, tbody, th, td, tr { display: block; }
+      th { display: none; }
+      tr { margin-bottom: 12px; border: 1px solid #eee; border-radius: 8px; padding: 10px; }
+      td { border: none; padding: 4px 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>✈️ 2027/6 台北 (TPE) ↔ 香港 (HKG) 機票追蹤</h1>
+    <div class="meta">條件：直飛來回、8~9天、預估含 20KG 託運行李 ｜ 最後更新：<span id="updatedAt">載入中...</span></div>
+
+    <div class="cards" id="summaryCards"></div>
+
+    <div class="controls">
+      <label>行程天數：
+        <select id="daysFilter">
+          <option value="all">全部 (8天 & 9天)</option>
+          <option value="8">8 天 (7晚)</option>
+          <option value="9">9 天 (8晚)</option>
+        </select>
+      </label>
+      <label>預算上限 (NT$)：
+        <input type="number" id="maxPrice" value="15000" step="500" style="width: 100px;" />
+      </label>
+      <label>排序：
+        <select id="sortBy">
+          <option value="price">價格由低到高</option>
+          <option value="date">出發日期順序</option>
+        </select>
+      </label>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>去程 ~ 回程</th>
+          <th>天數</th>
+          <th>航空公司</th>
+          <th>預估含行李價</th>
+          <th>歷史最低</th>
+          <th>備註</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    let allOffers = [];
+
+    function fmtDate(str) {
+      const [y, m, d] = str.split("-").map(Number);
+      const w = ["日", "一", "二", "三", "四", "五", "六"][new Date(y, m - 1, d).getDay()];
+      return `${str} (${w})`;
+    }
+
+    function renderCards() {
+      const box = document.getElementById("summaryCards");
+      if (!allOffers.length) { box.innerHTML = ""; return; }
+
+      const bestAll = [...allOffers].sort((a, b) => a.estimated_price - b.estimated_price)[0];
+      const best8 = allOffers.filter(o => o.days === 8).sort((a, b) => a.estimated_price - b.estimated_price)[0];
+      const best9 = allOffers.filter(o => o.days === 9).sort((a, b) => a.estimated_price - b.estimated_price)[0];
+
+      const makeCard = (title, o) => o ? `
+        <div class="card">
+          <div class="card-title">${title}</div>
+          <div class="card-val">NT$ ${o.estimated_price.toLocaleString()}</div>
+          <div class="card-sub">${fmtDate(o.dep_date)} 出發 · ${o.days}天 · ${o.airline}</div>
+        </div>` : "";
+
+      box.innerHTML =
+        makeCard("🏆 全月最便宜組合", bestAll) +
+        makeCard("📅 8天7夜 最低價", best8) +
+        makeCard("📅 9天8夜 最低價", best9);
+    }
+
+    function render() {
+      const daysVal = document.getElementById("daysFilter").value;
+      const maxPrice = Number(document.getElementById("maxPrice").value) || 999999;
+      const sortBy = document.getElementById("sortBy").value;
+
+      let filtered = allOffers.filter(o =>
+        (daysVal === "all" || String(o.days) === daysVal) && o.estimated_price <= maxPrice
+      );
+
+      filtered.sort((a, b) => sortBy === "price"
+        ? a.estimated_price - b.estimated_price
+        : a.dep_date.localeCompare(b.dep_date)
+      );
+
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = filtered.length ? "" : "<tr><td colspan='7'>目前無符合條件的航班</td></tr>";
+
+      filtered.forEach(o => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${fmtDate(o.dep_date)}</strong> ~ ${fmtDate(o.ret_date)}</td>
+          <td><span class="badge">${o.days}天</span></td>
+          <td>${o.airline}</td>
+          <td class="price">NT$ ${o.estimated_price.toLocaleString()}</td>
+          <td>NT$ ${(o.min_price || o.estimated_price).toLocaleString()}</td>
+          <td style="font-size:0.85rem;color:#555;">${o.baggage_note}</td>
+          <td><a class="btn" href="${o.url}" target="_blank" rel="noopener">查即時票價</a></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    fetch("./data.json?_=" + Date.now())
+      .then(r => r.json())
+      .then(data => {
+        document.getElementById("updatedAt").textContent = data.updated_at || "未知";
+        allOffers = data.offers || [];
+        renderCards();
+        render();
+      })
+      .catch(() => {
+        document.getElementById("updatedAt").textContent = "尚未產生資料（請先到 GitHub Actions 手動執行一次）";
+      });
+
+    ["daysFilter", "maxPrice", "sortBy"].forEach(id =>
+      document.getElementById(id).addEventListener("input", render)
+    );
+  </script>
+</body>
+</html>
